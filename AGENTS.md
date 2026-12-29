@@ -106,7 +106,7 @@ java -jar target/library-management-system.jar --data-dir docs/demo-data
 | `fine.daily-rate` | `0.50` | 大于等于 0 的十进制数，最多 2 位小数 | 每逾期 1 天罚款（元） |
 
 - 配置文件中出现未知键、非数字、超范围值或格式错误时，启动必须失败并给出明确错误，禁止静默忽略。
-- 配置变更只影响之后新产生的借阅；已存在记录的 `dueDate`、`overdueDays`、`fine` 不回溯重算。
+- 配置变更的生效范围：`borrow.max-active` 在每次借书时按当时配置校验；`loan.period-days` 只影响之后新借阅的应还日期，已生成记录的 `dueDate` 不变；`fine.daily-rate` 在归还时按当时生效的配置计算罚款并固化，已归还记录的 `overdueDays`、`fine` 永不重算（当前 CSV 表头不保存费率快照，如需固定旧借阅费率属于后续扩展）。
 - 业务代码不得散落硬编码 `5`、`30`、`0.50`，必须从 `BusinessRules` 读取。
 
 ---
@@ -208,7 +208,7 @@ com.library
 
 - ID 在内存数据加载完成后按“同类型全部记录（含已删除）的最大数字后缀 + 1”生成，左补零到 6 位；删除记录后 ID 也**永不复用**。若超过 `999999`，必须报错而不是回绕。
 - 同一读者对同一图书最多只能有一条未归还记录。
-- 对每本图书：`availableCopies = totalCopies - 该图书未归还记录数`。
+- 对每本 `ACTIVE` 图书：`availableCopies = totalCopies - 该图书未归还记录数`；对每本 `DELETED` 图书：`availableCopies = 0` 且不得存在未归还记录（`totalCopies` 保留用于历史追溯）。
 - 任何未归还记录不得引用 `DELETED` 的图书或读者；已归还记录必须保留对历史图书/读者的引用。
 - 未归还记录的 `returnedAt` 必须为 `null`、`overdueDays = 0`、`fine = 0.00`；已归还记录的 `returnedAt` 不得为 `null`，且归还时间不得早于借出时间。
 
@@ -242,6 +242,7 @@ com.library
 ```text
 overdueDays = max(0, ChronoUnit.DAYS.between(dueDate, returnAt.toLocalDate()))
 fine        = (fine.daily-rate × overdueDays) 保留 2 位小数，RoundingMode.HALF_UP
+              // fine.daily-rate 取归还时生效的配置值
 ```
 
 - 边界规则：到期日当天归还，`overdueDays = 0`、`fine = 0.00`；到期日次日归还，`overdueDays = 1`；依此类推。
@@ -416,7 +417,7 @@ LibraryException (RuntimeException)
 | 图书管理 | 新增与默认库存；重复 ISBN（含已删除图书）；修改馆藏总数不低于借出数；存在未归还记录时禁止删除；逻辑删除后不可借/不可改/查询隐藏；多条件查询与排序 |
 | 读者管理 | 注册字段规范化（空邮箱、电话格式）；重复删除/修改已删除对象被拒；存在未归还记录时禁止删除；关键词查询 |
 | 借阅流程 | 正常借书库存减一；无效/已删除读者或图书；库存为 0；借阅上限边界（第 5 本成功、第 6 本失败）；同一读者重复借同一本；存在逾期记录时停借；正常还书库存加一；重复归还；不存在记录；读者端归还他人记录被拒 |
-| 逾期与配置 | 到期日当天无罚款；逾期 1 天、多天罚款；配置变更不影响历史记录；归还后配置再变不重算；`BorrowStatus` 实时派生 |
+| 逾期与配置 | 到期日当天无罚款；逾期 1 天、多天罚款；借阅上限在借书时校验；借阅期限变更不影响已有记录 `dueDate`；罚款按归还时生效费率计算并固化；归还后配置再变不重算；`BorrowStatus` 实时派生 |
 | 持久化 | 三表完整往返与重启恢复；中文、逗号、双引号字段转义；空可选字段；缺失文件与仅表头文件；损坏表头/列数/数字/日期/枚举；重复 ID；库存等式破坏；未归还记录引用已删除对象；保存失败时正式文件不被破坏且内存/磁盘回滚；临时文件被清理 |
 | 配置加载 | 无配置文件用默认值；逐项覆盖；未知键、非数字、越界值、负数罚款、超过 2 位小数报错 |
 | 交互层 | 非法菜单项与非数字输入不退出；空必填项重试；删除确认 y/N 分支；EOF 正常退出；脚本化完成“管理员—读者—借阅—归还”一条完整端到端流程 |
@@ -433,6 +434,7 @@ LibraryException (RuntimeException)
 |---|---|
 | `README.md` | 项目简介、对应题目与功能清单；环境要求（JDK 17、Maven 3.9+）；`mvn clean compile/test/package` 与 `java -jar` 完整命令；`--data-dir` 用法；配置项默认值与含义；CSV 数据位置与备份说明；管理员端/读者端操作指南；演示步骤（可配合 `docs/demo-data/`）；测试说明；范围外功能说明 |
 | `docs/design.md` | 分层架构与包职责（可附 Mermaid 类图/流程图）；领域模型与数据字典；借书/还书/逾期/删除规则；借阅状态转换；CSV 格式与加载校验；保存失败回滚策略；异常处理策略；关键设计取舍（正确性、时间/空间效率、开发效率）；PDF 需求追踪表；已知限制 |
+| `docs/defense-guide.md` | 面向 C++/C# 背景读者的 Java 心智模型、核心类与流程讲解、答辩问题库、现场演示脚本、复习路线与术语表；代码行为变化时同步更新 |
 | 源代码 | 符合第 9 节规范，公共 API 有 Javadoc，关键业务规则有解释性注释 |
 | `.gitignore` | 至少忽略 `target/`、`data/`、`*.tmp`、`*.class`、IDE 配置（`.idea/`、`*.iml`、`.vscode/`、`.settings/`、`.project`、`.classpath`）与系统临时文件 |
 | `config/library.properties` | 包含第 2.4 节三个键及注释说明；值必须与默认值一致，除非需求明确变更 |
