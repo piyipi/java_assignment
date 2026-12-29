@@ -1,0 +1,6 @@
+book_id,isbn,title,author,category,total_copies,available_copies,status
+B000001,9787115428028,Java核心技术 卷I,凯 S.霍斯特曼,计算机,3,2,ACTIVE
+B000002,9787020002207,红楼梦,曹雪芹,文学,2,1,ACTIVE
+B000003,9787544253994,百年孤独,加西亚·马尔克斯,文学,1,1,ACTIVE
+B000004,,C语言程序设计：现代方法（第2版）,K.N.金,计算机,2,2,ACTIVE
+B000005,9787111123456,"算法导论, 第3版",Thomas H. Cormen,计算机,1,0,DELETED

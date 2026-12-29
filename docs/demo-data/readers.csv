@@ -1,0 +1,4 @@
+reader_id,name,phone,email,status,registered_date
+R000001,张三,13800138000,zhangsan@example.com,ACTIVE,2026-11-01
+R000002,李四,13900139000,,ACTIVE,2026-11-05
+R000003,王五,13700137000,wangwu@example.com,DELETED,2026-11-10
