@@ -86,6 +86,22 @@ java -jar target/library-management-system.jar --data-dir my-data
 
 程序启动时会先加载配置和三个数据文件，并执行跨文件一致性校验；任何一步失败都会打印 `[启动失败] ...` 并以退出码 `1` 结束，不会覆盖原始文件。
 
+### 3.1 Windows 文件管理器一键启动
+
+项目根目录提供两个 Windows 批处理启动脚本，可直接在文件资源管理器中双击运行：
+
+| 脚本 | 双击后的行为 |
+|---|---|
+| `启动.bat` | 切换到脚本所在项目目录；若 `target\library-management-system.jar` 不存在则先执行 `mvn clean package`；随后使用默认数据目录 `data/` 启动程序。退出后窗口暂停，按任意键关闭。 |
+| `启动演示版.bat` | 同样在缺少 JAR 时自动打包；若 `data-demo\books.csv` 不存在，则把 `docs\demo-data\*.csv` 复制到 `data-demo\`（不改动原始示例数据），再以 `--data-dir data-demo` 启动。想重置演示数据，删除 `data-demo` 文件夹后再次双击即可。 |
+
+说明：
+
+- 脚本优先使用系统已有的 `JAVA_HOME`、`MAVEN_HOME`；若未定义，则回退到当前机器安装的 `D:\Tools\jdk-17` 与 `D:\Tools\maven`。
+- 脚本为纯 ASCII + CRLF 格式，避免中文批处理编码问题；Java 程序按控制台编码正常输出中文。
+- `data-demo/` 属于运行时目录，已被 `.gitignore` 中的 `data-*/` 忽略。
+- 文件管理器双击不能传递自定义命令行参数；需要自定义 `--data-dir` 或排查启动问题时，请使用上面的终端命令。
+
 ---
 
 ## 4. 菜单操作指南
@@ -270,6 +286,8 @@ mvn clean package
 .
 ├── AGENTS.md                    项目规范与 Agent 工作指南
 ├── README.md                    本文件：编译、使用与演示说明
+├── 启动.bat                     Windows 文件管理器双击启动脚本（默认 data/）
+├── 启动演示版.bat               Windows 演示启动脚本（自动准备并加载 data-demo/）
 ├── pom.xml                      Maven 构建配置（Java 17、JUnit 5、可执行 JAR）
 ├── config/
 │   └── library.properties       业务规则配置（默认值）
